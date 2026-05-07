@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Pipeline Architecture Guide — From Legacy to Modern ETL for Mid-Market Teams</title>
+<meta name="description" content="A practical guide to rebuilding data pipelines for mid-market companies. Covers staging layers, orchestration patterns, and migration planning without the enterprise bloat.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Source+Sans+3:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1a1a2e;
+  --paper: #f5f0e8;
+  --accent: #c45d3e;
+  --accent-light: #e8856a;
+  --slate: #4a4a5a;
+  --muted: #8a8a96;
+  --rule: #d4cfc4;
+  --code-bg: #2b2b3c;
+  --code-fg: #e0ddd4;
+  --highlight: #fff3cd;
+  --section-alt: #eee8db;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Source Sans 3', Georgia, serif;
+  background: var(--paper);
+  color: var(--ink);
+  line-height: 1.72;
+  font-size: 17px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* --- LAYOUT --- */
+.wrap {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+/* --- HEADER / HERO --- */
+header {
+  padding: 56px 0 48px;
+  border-bottom: 2px solid var(--ink);
+  position: relative;
+}
+header::after {
+  content: '';
+  position: absolute;
+  bottom: -6px;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--ink);
+}
+.site-tag {
+  font-size: 12px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 24px;
+  font-weight: 600;
+}
+h1 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: clamp(32px, 5.5vw, 52px);
+  line-height: 1.15;
+  color: var(--ink);
+  margin-bottom: 20px;
+  letter-spacing: -0.5px;
+}
+.subtitle {
+  font-size: 19px;
+  color: var(--slate);
+  max-width: 600px;
+  line-height: 1.6;
+}
+.meta-line {
+  margin-top: 28px;
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.meta-line span { display: flex; align-items: center; gap: 6px; }
+
+/* --- ARTICLE BODY --- */
+article { padding: 52px 0 60px; }
+article h2 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 28px;
+  margin: 48px 0 18px;
+  color: var(--ink);
+  line-height: 1.25;
+}
+article h2:first-child { margin-top: 0; }
+article h3 {
+  font-size: 20px;
+  font-weight: 600;
+  margin: 36px 0 12px;
+  color: var(--ink);
+}
+article p {
+  margin-bottom: 18px;
+  color: var(--slate);
+}
+article a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-light);
+  text-underline-offset: 3px;
+  transition: color 0.2s;
+}
+article a:hover { color: var(--ink); }
+
+/* Blockquote / callout */
+.callout {
+  background: var(--highlight);
+  border-left: 4px solid var(--accent);
+  padding: 20px 24px;
+  margin: 32px 0;
+  border-radius: 0 6px 6px 0;
+  font-size: 16px;
+  color: var(--ink);
+}
+.callout strong { font-weight: 700; }
+
+/* Code blocks */
+pre {
+  background: var(--code-bg);
+  color: var(--code-fg);
+  padding: 22px 24px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 14px;
+  line-height: 1.65;
+  margin: 24px 0;
+  font-family: 'Fira Code', 'Source Code Pro', monospace;
+}
+code {
+  background: rgba(0,0,0,0.06);
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 15px;
+  font-family: 'Fira Code', 'Source Code Pro', monospace;
+}
+pre code { background: none; padding: 0; font-size: inherit; }
+
+/* Lists inside article */
+article ul, article ol {
+  margin: 0 0 20px 24px;
+  color: var(--slate);
+}
+article li { margin-bottom: 8px; }
+
+/* Diagram / figure */
+.figure-box {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 32px 28px;
+  margin: 36px 0;
+  text-align: center;
+}
+.figure-box svg { max-width: 100%; height: auto; }
+.figure-caption {
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 14px;
+  font-style: italic;
+}
+
+/* Horizontal rule */
+.sep {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 48px 0;
+}
+
+/* --- TABLE OF CONTENTS --- */
+.toc {
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  padding: 24px 28px;
+  margin: 0 0 40px;
+}
+.toc-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.toc ol { list-style: none; counter-reset: toc-counter; margin: 0; padding: 0; }
+.toc li {
+  counter-increment: toc-counter;
+  margin-bottom: 8px;
+}
+.toc li::before {
+  content: counter(toc-counter, decimal-leading-zero);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 13px;
+  margin-right: 10px;
+}
+.toc a {
+  color: var(--slate);
+  text-decoration: none;
+  font-size: 15px;
+  transition: color 0.2s;
+}
+.toc a:hover { color: var(--accent); }
+
+/* --- CTA BANNER --- */
+.cta-section {
+  background: var(--code-bg);
+  color: #fff;
+  padding: 56px 0;
+}
+.cta-section h2 {
+  font-family: 'DM Serif Display', Georgia, serif;
+  font-size: 30px;
+  color: #fff;
+  margin-bottom: 14px;
+}
+.cta-section p { color: #b0afc0; margin-bottom: 24px; }
+.cta-btn {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff;
+  padding: 14px 36px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 16px;
+  transition: background 0.25s, transform 0.15s;
+}
+.cta-btn:hover { background: var(--accent-light); transform: translateY(-1px); }
+
+/* --- FOOTER --- */
+footer {
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  border-top: 1px solid var(--rule);
+}
+footer a { color: var(--muted); }
+
+/* --- RESPONSIVE --- */
+@media (max-width: 600px) {
+  .wrap { padding: 0 18px; }
+  header { padding: 36px 0 32px; }
+  article { padding: 36px 0 40px; }
+  article h2 { font-size: 24px; }
+  pre { padding: 16px; font-size: 13px; }
+  .figure-box { padding: 20px 14px; }
+}
+
+/* --- ANIMATIONS --- */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+header, .toc, article h2, .cta-section {
+  animation: fadeUp 0.6s ease-out both;
+}
+.toc { animation-delay: 0.12s; }
+article h2 { animation-delay: 0.18s; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="site-tag">DataPipeOps — Field Notes</div>
+    <h1>Rebuilding Data Pipelines Without the Enterprise Price Tag</h1>
+    <p class="subtitle">A hands-on guide for mid-market data teams moving from duct-taped SQL scripts to a real staging-and-orchestration architecture.</p>
+    <div class="meta-line">
+      <span>Updated May 2026</span>
+      <span>·</span>
+      <span>14 min read</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <article>
+
+      <div class="toc">
+        <div class="toc-title">Contents</div>
+        <ol>
+          <li><a href="#why-now">Why legacy pipelines break at the 50-employee mark</a></li>
+          <li><a href="#anatomy">Anatomy of a staging layer that actually works</a></li>
+          <li><a href="#orchestration">Orchestration: cron jobs vs. real schedulers</a></li>
+          <li><a href="#migration">Planning an ETL migration when everything is on fire</a></li>
+          <li><a href="#warehouse">Warehouse-first or lake-first? It depends on your reporting cadence</a></li>
+          <li><a href="#governance">Governance without the governance theater</a></li>
+          <li><a href="#checklist">The 12-point pipeline audit checklist</a></li>
+        </ol>
+      </div>
+
+      <h2 id="why-now">Why legacy pipelines break at the 50-employee mark</h2>
+
+      <p>There's a pattern I've seen repeat across maybe two dozen companies. The startup grows, hires a couple of analysts, and everything runs on a handful of Python scripts somebody wrote at 2 AM during a product launch. It works — until it doesn't.</p>
+
+      <p>The breaking point usually hits around 40–60 employees, roughly when the finance team starts asking for monthly cohort data and the ops team wants a live inventory dashboard. Suddenly that overnight cron job that loads CSVs into Postgres is feeding six different downstream reports, and nobody knows what happens if it fails on a Saturday.</p>
+
+      <p>I'm not here to sell you a $200k data platform. But if your pipeline architecture was designed by someone who's since left the company, and the person maintaining it has a sticky note that says "DO NOT TOUCH load_orders.py" — it might be time to think about this more seriously.</p>
+
+      <hr class="sep">
+
+      <h2 id="anatomy">Anatomy of a staging layer that actually works</h2>
+
+      <p>A staging layer is the area between your source systems (ERP, CRM, spreadsheets, APIs) and whatever your analysts query. Its job is simple: land raw data in a consistent format so downstream transforms can be rebuilt without hitting production databases again.</p>
+
+      <p>Good staging layers share three traits. They're append-only — you never overwrite yesterday's data, you just add today's. They carry metadata (load timestamp, source system, batch ID). And they're boring. No business logic, no calculated fields, no "let's also deduplicate here because it's convenient."</p>
+
+      <div class="callout">
+        <strong>A common mistake:</strong> teams skip the staging layer and write transforms directly against the source database. This works for about six months. Then the ERP vendor changes a column name in an update, and three dashboards break at once because there's no buffer between the source and the reporting layer.
+      </div>
+
+      <p>The schema doesn't need to be fancy. A raw schema in your warehouse with one table per source entity, plus a <code>_loaded_at</code> timestamp column on every table. If you're pulling from an API, store the JSON response as-is in a <code>jsonb</code> column alongside the parsed fields. You'll thank yourself six months later when someone asks for a field you didn't think you'd need.</p>
+
+      <h3>Example: a minimal staging table</h3>
+
+<pre><code>CREATE TABLE staging.orders_raw (
+    order_id        BIGINT,
+    customer_id     BIGINT,
+    order_date      DATE,
+    total_amount    NUMERIC(12,2),
+    source_system   VARCHAR(50)   DEFAULT 'erp_main',
+    _raw_payload    JSONB,
+    _loaded_at      TIMESTAMP     DEFAULT NOW(),
+    _batch_id       VARCHAR(36)
+);</code></pre>
+
+      <p>Nothing clever. That's the point. Cleverness belongs in the transform layer, where it can be version-controlled and tested.</p>
+
+      <hr class="sep">
+
+      <h2 id="orchestration">Orchestration: cron jobs vs. real schedulers</h2>
+
+      <p>Cron is fine for one or two jobs. But once you have dependencies — "don't run the revenue report until the orders load finishes" — you need something with a directed acyclic graph (DAG) model. Apache Airflow is the standard open-source option. Dagster and Prefect are newer alternatives that handle testing and local development better.</p>
+
+      <p>The choice matters less than the principle: every pipeline step should be idempotent (safe to re-run), observable (you can see when it ran and whether it succeeded), and independently testable. If your current setup doesn't give you those three things, you're operating blind.</p>
+
+      <p>One thing I'd push back on — don't over-engineer the orchestrator early. I've watched teams spend two months setting up a Kubernetes-hosted Airflow cluster for 12 DAGs. A single VM running Airflow with the local executor handles most mid-market workloads just fine. Scale the infrastructure when the data volume forces it, not before.</p>
+
+      <hr class="sep">
+
+      <h2 id="migration">Planning an ETL migration when everything is on fire</h2>
+
+      <p>Here's where most teams get stuck. You know the current pipeline is fragile. But ripping it out and building a new one while the business still needs yesterday's numbers? That's like rebuilding a plane engine mid-flight.</p>
+
+      <p>The approach that's worked best — at least in my experience — is running old and new pipelines in parallel for 4–8 weeks. The new pipeline writes to a shadow schema. Every morning someone compares the outputs. When the numbers match for two straight weeks, you cut over.</p>
+
+      <p>It's tedious, yeah. But it catches edge cases that unit tests miss. Things like timezone handling differences between your old SSIS package and the new Python-based flow, or a stored procedure that silently rounds decimals differently than your pandas code.</p>
+
+      <div class="callout">
+        <strong>On outside help:</strong> if you don't have the bandwidth to run parallel pipelines internally, it might be worth bringing in <a href="https://cobit-solutions.com/en/services/etl-migration-consulting/">ETL consultants</a> who've done this before. The migration itself isn't technically hard — but the coordination between keeping old reports alive and validating new ones is where projects stall. Someone who's handled that transition for 10+ companies will spot the gotchas faster than your team can google them.
+      </div>
+
+      <p>A few rules for the migration period. First, freeze feature requests on the old pipeline — no new reports until the cutover is done. Second, document every transform in the old system before you start rebuilding, even the ones that "everyone knows about." Third, set a hard deadline. Parallel runs that drag on for three months will drain your team.</p>
+
+      <hr class="sep">
+
+      <h2 id="warehouse">Warehouse-first or lake-first?</h2>
+
+      <p>This is one of those questions where the answer genuinely depends on what your company looks like. If 90% of your use case is structured reporting — P&L statements, sales dashboards, inventory snapshots — go warehouse-first. Postgres, Snowflake, BigQuery, or SQL Server will serve you well, and your analysts already know SQL.</p>
+
+      <p>A data lake starts making sense when you have unstructured data (images, logs, IoT sensor feeds) or when your data volumes cross into the multiple-terabytes range and you need cheaper storage tiers. For most mid-market companies under $500M revenue, a warehouse with a decent staging layer covers 80–90% of needs.</p>
+
+      <p>The hybrid "lakehouse" pattern — storing everything in Parquet on S3/ADLS and querying through something like Databricks or Synapse — is the direction the industry is moving. But it adds complexity. Unless you have a data engineer who's built one before, start with a warehouse and layer the lake on top when the requirements demand it.</p>
+
+      <hr class="sep">
+
+      <h2 id="governance">Governance without the governance theater</h2>
+
+      <p>Data governance gets a bad reputation because people confuse it with bureaucracy. At a mid-market company, governance should be three things and nothing more:</p>
+
+      <ol>
+        <li><strong>An owner for every table.</strong> One person who knows what the data means, where it comes from, and who to call when it looks wrong. Put this in a spreadsheet if you have to — fancy catalog tools can wait.</li>
+        <li><strong>A change protocol.</strong> Before anyone alters a production pipeline, they write a one-paragraph description of what changes and what downstream reports it affects. Review takes 15 minutes, not a committee meeting.</li>
+        <li><strong>Row-level access rules.</strong> Decide now who can see customer PII, payroll data, and margin numbers. Implement it in your warehouse's role system. This is the one area where "we'll figure it out later" creates actual legal risk.</li>
+      </ol>
+
+      <p>That's it. No 40-page data governance framework, no quarterly steering committee, no "data mesh" re-org. Those might make sense at 500+ employees. At 60, they're overhead that slows your team down.</p>
+
+      <hr class="sep">
+
+      <h2 id="checklist">The 12-point pipeline audit checklist</h2>
+
+      <p>I use a version of this when evaluating a company's existing data infrastructure. It's not exhaustive, but it catches the biggest risks:</p>
+
+      <ol>
+        <li>Can you rebuild any table from raw data without touching the source system?</li>
+        <li>Is every pipeline step idempotent?</li>
+        <li>Do you get an alert within 15 minutes when a pipeline fails?</li>
+        <li>Are transforms version-controlled in Git (not stored in a GUI tool only)?</li>
+        <li>Can a new team member run the full pipeline locally within their first week?</li>
+        <li>Is there a staging layer between source systems and reporting tables?</li>
+        <li>Do you store load timestamps on every table?</li>
+        <li>Are credentials stored in a secrets manager — not hardcoded in scripts?</li>
+        <li>Can you answer "when did this number change?" for any KPI?</li>
+        <li>Is there a documented owner for every production table?</li>
+        <li>Do you test transforms with known inputs before deploying?</li>
+        <li>Have you run a disaster recovery drill in the last 6 months?</li>
+      </ol>
+
+      <p>If you answered "no" to more than four of these, your pipeline has more risk than most teams realize. The good news: none of these are expensive to fix. They're just easy to postpone — until the morning your CEO asks why last quarter's revenue number changed overnight.</p>
+
+    </article>
+  </div>
+
+  <section class="cta-section">
+    <div class="wrap">
+      <h2>Get the full checklist as a PDF</h2>
+      <p>Includes expanded explanations for each audit item, plus a scoring rubric to prioritize what to fix first.</p>
+      <a href="#" class="cta-btn">Download the Pipeline Audit Kit</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>&copy; 2026 DataPipeOps. Built for data teams who'd rather ship than architect in circles.</p>
+  </div>
+</footer>
+
+</body>
+</html>
